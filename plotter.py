@@ -5,13 +5,21 @@ import math
 import os
 
 # ============================================================
+# GLOBAL TUNING PARAMS
+# ============================================================
+MEAS_SIGMA   = 1.0    # [m] assumed GPS 1-sigma
+ACCEL_SIGMA_H = 4.0   # [m/s^2] for H∞
+ACCEL_SIGMA_K = 8.0   # [m/s^2] for KF
+GAMMA        = 5e-4   # H∞ robustness
+
+# ============================================================
 # H∞ (u-inf) FILTER
 # ============================================================
 
 def hinf_filter_xy(times, x_meas, y_meas,
-                   meas_sigma=3.0,
-                   accel_sigma=0.5,
-                   gamma=1e-2):
+                   meas_sigma=MEAS_SIGMA,
+                   accel_sigma=ACCEL_SIGMA_H,
+                   gamma=GAMMA):
     """
     H-infinity (u-inf) filter for 2D GNSS tracking.
     State: [x, y, vx, vy]
@@ -95,8 +103,8 @@ def hinf_filter_xy(times, x_meas, y_meas,
 # ============================================================
 
 def kalman_filter_xy(times, x_meas, y_meas,
-                     meas_sigma=3.0,
-                     accel_sigma=5.0):
+                     meas_sigma=MEAS_SIGMA,
+                     accel_sigma=ACCEL_SIGMA_K):
     """
     Classic discrete-time Kalman filter for 2D position.
     State: [x, y, vx, vy]
@@ -204,14 +212,8 @@ for fname in files:
     dy = R_EARTH * (lat_rad - lat0)
 
     # --- Run filters ---
-    xf_h, yf_h = hinf_filter_xy(t_rel, dx, dy,
-                                meas_sigma=3.0,
-                                accel_sigma=0.5,
-                                gamma=1e-2)
-
-    xf_k, yf_k = kalman_filter_xy(t_rel, dx, dy,
-                                  meas_sigma=3.0,
-                                  accel_sigma=0.5)
+    xf_h, yf_h = hinf_filter_xy(t_rel, dx, dy)
+    xf_k, yf_k = kalman_filter_xy(t_rel, dx, dy)
 
     # Back to lat/lon
     lat_h = np.degrees((yf_h / R_EARTH) + lat0)
@@ -282,7 +284,7 @@ for fname in files:
     legend_html = f"""
          <div style="
            position: fixed; 
-           bottom: 20px; left: 20px; width: 240px; 
+           bottom: 20px; left: 20px; width: 260px; 
            background-color: white;
            border:2px solid grey; z-index:9999; 
            font-size:14px;
@@ -304,6 +306,8 @@ for fname in files:
            <i style="background:red; width:12px; height:12px; 
                      float:left; margin-right:8px;"></i>
            End Point<br>
+           <br style="clear:both;">
+           <small>MEAS_SIGMA={MEAS_SIGMA}, ACCEL_SIGMA_H={ACCEL_SIGMA_H}, ACCEL_SIGMA_K={ACCEL_SIGMA_K}, γ={GAMMA}</small>
          </div>
     """
     m.get_root().html.add_child(folium.Element(legend_html))
